@@ -1,11 +1,24 @@
 import os
 import requests
+from dotenv import load_dotenv
 
-API_URL = "https://api-inference.huggingface.co/models/facebook/bart-large-cnn"
-HEADERS = {"Authorization": f"Bearer {os.getenv('HF_API_TOKEN')}"}
+load_dotenv()
+
+API_URL = "https://router.huggingface.co/hf-inference/models/facebook/bart-large-cnn"
+
+HF_API_TOKEN = os.getenv("HF_API_TOKEN")
+
+HEADERS = {
+    "Authorization": f"Bearer {HF_API_TOKEN}",
+    "Content-Type": "application/json"
+}
 
 def summarize(title, content):
-    text = f"{title}. {content}"[:4000]
+    if not HF_API_TOKEN:
+        print("[AI] HF_API_TOKEN missing")
+        return None
+
+    text = f"{title}. {content}".strip()[:2000]
 
     payload = {
         "inputs": text,
@@ -17,10 +30,22 @@ def summarize(title, content):
     }
 
     try:
-        r = requests.post(API_URL, headers=HEADERS, json=payload, timeout=30)
-        if r.status_code != 200:
-            return content[:300] + "..."
-        return r.json()[0]["summary_text"]
-    except Exception:
-        return content[:300] + "..."
+        r = requests.post(API_URL, headers=HEADERS, json=payload, timeout=60)
 
+        print("[AI] Status:", r.status_code)
+
+        if r.status_code != 200:
+            print("[AI] Error response:", r.text)
+            return None
+
+        data = r.json()
+
+        if isinstance(data, list) and "summary_text" in data[0]:
+            return data[0]["summary_text"]
+
+        print("[AI] Unexpected response:", data)
+        return None
+
+    except Exception as e:
+        print("[AI] Exception:", e)
+        return None
